@@ -66,7 +66,11 @@ export class SupportCase {
     this._type = props.type;
     this._orderId = props.orderId;
     this._orderCode = props.orderCode || props.orderId;
-    this._userId = props.userId || '01a15822-43b8-78c3-a246-16bff78bc6e8';
+    const resolvedUserId = (props.userId || '').trim();
+    if (!resolvedUserId) {
+      throw new Error('userId là bắt buộc khi khởi tạo SupportCase.');
+    }
+    this._userId = resolvedUserId;
     this._customer = props.customer;
     this._reason = props.reason;
     this._priority = props.priority;
@@ -203,6 +207,11 @@ export class SupportCase {
    * Cập nhật kết quả phán quyết trọng tài tranh chấp (Dispute Verdict)
    */
   public issueVerdict(verdict: ArbitrationVerdict, arbitratorId?: string): void {
+    if (this._status === 'RESOLVED' || this._status === 'REJECTED') {
+      throw new Error(
+        `Hồ sơ tranh chấp đã được phân xử và đóng (${this._status}); không thể ban hành lại phán quyết.`,
+      );
+    }
     if (!verdict.decision) {
       throw new Error('Quyết định phán quyết (decision) là bắt buộc.');
     }
