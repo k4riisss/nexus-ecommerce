@@ -122,7 +122,7 @@ export const userSpec = {
       post: {
         tags: ['Authentication'],
         summary: 'Đăng ký tài khoản mới',
-        description: `${PUBLIC} Method: POST. Header: Content-Type: application/json. Tài khoản mới mặc định có vai trò BUYER. email bắt buộc đúng định dạng, fullName tối đa 100 ký tự, password tối thiểu 6 ký tự. Nếu đã yêu cầu gửi OTP, bắt buộc truyền trường otp để hoàn tất xác thực.`,
+        description: `${PUBLIC} Method: POST. Header: Content-Type: application/json. Tài khoản mới mặc định có vai trò BUYER. email bắt buộc đúng định dạng, fullName tối đa 100 ký tự, password tối thiểu 6 ký tự.`,
         requestBody: {
           required: true,
           content: {
@@ -135,11 +135,6 @@ export const userSpec = {
                   fullName: { type: 'string', example: 'Nguyễn Văn A' },
                   password: { type: 'string', example: 'Password@123' },
                   phone: { type: 'string', example: '0912345678' },
-                  otp: {
-                    type: 'string',
-                    example: '123456',
-                    description: 'Mã xác thực OTP 6 số đã gửi qua Gmail',
-                  },
                 },
               },
             },

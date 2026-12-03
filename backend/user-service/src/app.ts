@@ -101,7 +101,6 @@ export function createApplication(options?: CreateApplicationOptions): Applicati
     userRepository,
     passwordHasher,
     eventPublisher,
-    otpStore,
     notificationClient,
   );
   const sendRegistrationOtpUseCase = new SendRegistrationOtpUseCase(

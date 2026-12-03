@@ -5,20 +5,18 @@ import { RegisterRequestDto, RegisterResponseDto } from '../dtos/RegisterDto';
 import { User, UserRole, UserStatus } from '../../domain/entities/User';
 import { UserAlreadyExistsException } from '../../domain/exceptions/UserAlreadyExistsException';
 import { UserRegisteredEvent } from '../../domain/events/UserRegisteredEvent';
-import { RedisOtpStore } from '../../infrastructure/cache/RedisOtpStore';
 import { NotificationClient } from '../../infrastructure/notifications/NotificationClient';
 import { generateUuidV7 } from '../../infrastructure/security/auth';
 
 /**
  * Application Use Case: RegisterUseCase
- * Xử lý luồng đăng ký tài khoản mới, xác thực mã OTP Gmail, kiểm tra trùng lặp và băm mật khẩu (SRS 3.1.1).
+ * Xử lý luồng đăng ký tài khoản mới, kiểm tra trùng lặp và băm mật khẩu (SRS 3.1.1).
  */
 export class RegisterUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly passwordHasher: IPasswordHasher,
     private readonly eventPublisher?: IEventPublisher,
-    private readonly otpStore?: RedisOtpStore,
     private readonly notificationClient?: NotificationClient,
   ) {}
 
@@ -42,7 +40,7 @@ export class RegisterUseCase {
 
     const normalizedEmail = dto.email.trim().toLowerCase();
 
-    // 2. Kiểm tra tài khoản đã tồn tại hay chưa (Email & Số điện thoại — TRƯỚC khi đụng vào OTP)
+    // 2. Kiểm tra tài khoản đã tồn tại hay chưa (Email & Số điện thoại)
     const existingUser = await this.userRepository.findByEmail(normalizedEmail);
     if (existingUser) {
       throw new UserAlreadyExistsException('Tài khoản với email này đã tồn tại trong hệ thống');
@@ -72,23 +70,10 @@ export class RegisterUseCase {
       normalizedPhone = '09' + Math.floor(10000000 + Math.random() * 90000000);
     }
 
-    // 3. Xác thực mã OTP từ Gmail (chỉ kiểm tra, CHƯA xóa để lỗi lưu DB nếu có không làm mất mã hợp lệ)
-    if (this.otpStore) {
-      if (!dto.otp || !dto.otp.trim()) {
-        throw new Error('Vui lòng nhập mã xác thực OTP đã gửi qua hòm thư Gmail của bạn.');
-      }
-      const isValidOtp = await this.otpStore.verifyOtp(normalizedEmail, dto.otp, 5, false);
-      if (!isValidOtp) {
-        throw new Error(
-          'Mã xác thực OTP không chính xác hoặc đã hết hạn (hoặc đã bị khóa do nhập sai quá nhiều lần). Vui lòng nhận lại mã mới.',
-        );
-      }
-    }
-
-    // 4. Băm mật khẩu an toàn bằng thư viện bcrypt
+    // 3. Băm mật khẩu an toàn bằng thư viện bcrypt
     const passwordHash = await this.passwordHasher.hash(dto.password);
 
-    // 5. Tạo thực thể User mới (luôn là BUYER, không nhận role từ client)
+    // 4. Tạo thực thể User mới (luôn là BUYER, không nhận role từ client)
     const now = new Date();
     const generatedId = generateUuidV7();
     const role = UserRole.BUYER;
@@ -106,22 +91,17 @@ export class RegisterUseCase {
       updatedAt: now,
     });
 
-    // 6. Lưu thực thể vào cơ sở dữ liệu thông qua Repository
+    // 5. Lưu thực thể vào cơ sở dữ liệu thông qua Repository
     await this.userRepository.save(newUser);
 
-    // 7. Chỉ tiêu thụ (xóa) OTP sau khi lưu tài khoản thành công vào DB
-    if (this.otpStore) {
-      await this.otpStore.consumeOtp(normalizedEmail);
-    }
-
-    // 8. Gửi email thông báo chào mừng trực tiếp qua NotificationClient
+    // 6. Gửi email thông báo chào mừng trực tiếp qua NotificationClient
     if (this.notificationClient) {
       this.notificationClient.sendWelcomeEmail(newUser.email, newUser.fullName).catch((err) => {
         console.warn('[RegisterUseCase] Không thể gửi welcome email:', err);
       });
     }
 
-    // 9. Phát tán Domain Event ra RabbitMQ nếu có event publisher
+    // 7. Phát tán Domain Event ra RabbitMQ nếu có event publisher
     if (this.eventPublisher) {
       try {
         const event = new UserRegisteredEvent({
@@ -137,7 +117,7 @@ export class RegisterUseCase {
       }
     }
 
-    // 10. Trả về kết quả đăng ký
+    // 8. Trả về kết quả đăng ký
     return {
       id: newUser.id,
       email: newUser.email,

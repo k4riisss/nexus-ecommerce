@@ -113,8 +113,7 @@ export const swaggerDocument = {
       post: {
         tags: ['Authentication'],
         summary: 'Đăng ký tài khoản mới',
-        description:
-          'Tạo tài khoản Buyer mới. Nếu đã yêu cầu gửi OTP, bắt buộc truyền trường otp để xác thực.',
+        description: 'Tạo tài khoản Buyer mới.',
         requestBody: {
           required: true,
           content: {
@@ -138,11 +137,6 @@ export const swaggerDocument = {
                   phone: {
                     type: 'string',
                     example: '0912345678',
-                  },
-                  otp: {
-                    type: 'string',
-                    example: '123456',
-                    description: 'Mã xác thực OTP 6 số nhận từ Gmail',
                   },
                 },
               },
